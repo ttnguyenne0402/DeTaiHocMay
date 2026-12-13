@@ -1,0 +1,98 @@
+# ==============================================================================
+# PHẦN 10: HYPERPARAMETER TUNING VỚI RANDOMIZEDSEARCHCV
+# ==============================================================================
+from sklearn.neural_network import MLPClassifier
+from sklearn.model_selection import RandomizedSearchCV, ParameterGrid
+from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
+
+print("==========================================")
+print("10. HYPERPARAMETER TUNING TỐI ƯU HÓA MÔ HÌNH")
+print("==========================================")
+
+param_grids = {
+    "Logistic Regression": {
+        "classifier__C": [0.01, 0.1, 1.0, 10.0],
+        "classifier__solver": ["liblinear", "lbfgs"],
+    },
+    "Random Forest": {
+        "classifier__n_estimators": [100, 200, 300],
+        "classifier__max_depth": [None, 10, 20],
+        "classifier__min_samples_split": [2, 5, 10],
+    },
+    "XGBoost": {
+        "classifier__n_estimators": [100, 200],
+        "classifier__max_depth": [3, 6, 10],
+        "classifier__learning_rate": [0.01, 0.1, 0.2],
+    },
+    "MLP Classifier": {
+        "classifier__hidden_layer_sizes": [
+            (32,), (64,), (64, 32), (128, 64, 32)
+        ],
+        "classifier__activation": ["relu", "tanh"],
+        "classifier__alpha": [0.0001, 0.001, 0.01],
+        "classifier__learning_rate_init": [0.0001, 0.001, 0.01],
+        "classifier__batch_size": [32, 64, 128],
+    },
+}
+
+tune_candidate_models = {
+    "Logistic Regression": LogisticRegression(random_state=42, max_iter=1000),
+    "Random Forest": RandomForestClassifier(random_state=42, n_jobs=-1),
+    "XGBoost": XGBClassifier(random_state=42, eval_metric="logloss", verbosity=0),
+    "MLP Classifier": MLPClassifier(
+        random_state=42,
+        max_iter=500,
+        solver="adam"
+    ),
+}
+assert all(n in SELECTED_MODELS for n in tune_candidate_models), "Mô hình tuning phải nằm trong 5 mô hình đã chọn"
+tuned_best_pipelines = {}
+tuning_summary = []
+
+for name, model in tune_candidate_models.items():
+    if name not in param_grids:
+        continue
+
+    print(f"⏳ Đang tuning: {name}...")
+
+    steps = [
+        ("preprocessor", clone(preprocessor)),
+        ("smote", SMOTE(sampling_strategy=SMOTE_STRATEGY, random_state=42, k_neighbors=k_neighbors)) if USE_SMOTE else None,
+        ("classifier", model),
+    ]
+    steps = [s for s in steps if s is not None]
+    pipeline = ImbPipeline(steps=steps)
+
+    n_iter = min(10, len(ParameterGrid(param_grids[name])))
+
+    search = RandomizedSearchCV(
+        estimator=pipeline,
+        param_distributions=param_grids[name],
+        n_iter=n_iter,
+        scoring="average_precision",
+        cv=skf, random_state=42, n_jobs=-1, error_score="raise"
+    )
+
+    try:
+        search.fit(X_train, y_train)
+        best_pipe = search.best_estimator_
+
+        y_pred = best_pipe.predict(X_test)
+        y_proba = best_pipe.predict_proba(X_test)[:, 1] if hasattr(best_pipe, "predict_proba") else best_pipe.decision_function(X_test)
+
+        tuned_best_pipelines[name] = best_pipe
+        tuning_summary.append({
+            "Model": name,
+            "Best CV PR-AUC": search.best_score_,
+            "Test PR-AUC": round(average_precision_score(y_test, y_proba), 4),
+            "Test F1": round(f1_score(y_test, y_pred, zero_division=0), 4),
+            "Test ROC-AUC": round(roc_auc_score(y_test, y_proba), 4),
+            "Best Params": search.best_params_,
+        })
+        print(f"✔️ {name} | Best CV PR-AUC = {search.best_score_:.4f}")
+    except Exception as e:
+        print(f"⚠️ Bỏ qua tuning '{name}': {type(e).__name__}: {e}")
+
+df_tuning = pd.DataFrame(tuning_summary).sort_values(by="Best CV PR-AUC", ascending=False).reset_index(drop=True)
+display(df_tuning.round(6))
+df_tuning.to_csv("models/model_comparison_tuning.csv", index=False)

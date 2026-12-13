@@ -1,6 +1,6 @@
 {
-  "threshold": 0.8486990581763013,
+  "threshold": 0.9966317365829347,
   "target_recall": 0.95,
-  "model": "XGBoost",
+  "model": "MLP Classifier",
   "target_column": "at_risk"
 }
