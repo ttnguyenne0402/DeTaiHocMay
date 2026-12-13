@@ -1,0 +1,5 @@
+Model,Best CV PR-AUC,Test PR-AUC,Test F1,Test ROC-AUC,Best Params
+MLP Classifier,0.999960556869255,1.0,0.9954,0.9999,"{'classifier__learning_rate_init': 0.0001, 'classifier__hidden_layer_sizes': (128, 64, 32), 'classifier__batch_size': 128, 'classifier__alpha': 0.001, 'classifier__activation': 'tanh'}"
+XGBoost,0.9989760984795127,0.999,0.9807,0.9983,"{'classifier__n_estimators': 200, 'classifier__max_depth': 3, 'classifier__learning_rate': 0.2}"
+Logistic Regression,0.9985385477901483,0.9987,0.9802,0.9978,"{'classifier__solver': 'lbfgs', 'classifier__C': 10.0}"
+Random Forest,0.9933708678448433,0.9931,0.9508,0.9892,"{'classifier__n_estimators': 100, 'classifier__min_samples_split': 5, 'classifier__max_depth': 20}"
